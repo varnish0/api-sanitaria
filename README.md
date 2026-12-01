@@ -1,58 +1,60 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# API Sanitaria
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+API REST en Laravel que simula la gestión de datos médicos de un servicio público de salud. Solo API (sin frontend).
 
-## About Laravel
-
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
-
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Puesta en marcha
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install
+cp .env.example .env && php artisan key:generate
+php artisan migrate:fresh --seed
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Con Laravel Herd queda disponible en `http://apimedica.test` (o `php artisan serve` → cambia `base_url` en Postman).
 
-## Contributing
+## Usuarios de prueba (contraseña `password`)
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+| Email | Rol |
+|---|---|
+| medico@salud.test | médico |
+| paciente1@salud.test | paciente |
+| paciente2@salud.test | paciente |
 
-## Code of Conduct
+## Autenticación
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+`POST /api/login` devuelve un token (se guarda hasheado en la tabla `api_tokens`, caduca a las 24 h). Se puede enviar como:
 
-## Security Vulnerabilities
+- Cabecera `Authorization: Bearer <token>`
+- Cabecera `X-API-TOKEN: <token>`
+- Parámetro `?token=<token>`
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Middlewares: `api.token` (401 si falta o no es válido) y `role:medico` (403 si no es médico).
 
-## License
+## Endpoints
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| POST | /api/register | público | Registro (siempre como paciente) |
+| POST | /api/login | público | Login, devuelve token |
+| POST | /api/logout | token | Revoca el token actual |
+| GET | /api/me | token | Datos médicos + historial propio |
+| GET | /api/me/history | token | Historial propio |
+| PATCH | /api/me/biometrics | token | Actualiza peso y/o altura |
+| GET | /api/patients | médico | Lista de pacientes |
+| GET | /api/patients/{id} | médico | Ficha e historial completo |
+| POST | /api/patients/{id}/records | médico | Añade entrada al historial |
+| PATCH | /api/patients/{id}/allergies | médico | Modifica alergias |
+
+Todas las respuestas siguen el formato:
+
+```json
+{ "success": true, "message": "...", "data": {} }
+```
+
+## Postman
+
+En `postman/` están la colección y el entorno. Importa ambos en Postman y ejecuta la colección completa con el Runner (los logins guardan los tokens automáticamente). También con Newman:
+
+```bash
+npx newman run postman/API_Sanitaria.postman_collection.json -e postman/API_Sanitaria.postman_environment.json
+```
